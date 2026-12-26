@@ -10,6 +10,7 @@
         <StackPanel Margin="22,18" Spacing="8">
           <TextBlock Text="Tu emulador" Style="{StaticResource H2}" />
           <ComboBox x:Name="Emulators" HorizontalAlignment="Stretch" SelectionChanged="OnEmulator" AutomationProperties.Name="Emulador que se va a optimizar" />
+          <TextBlock x:Name="Detected" Text="Buscando BlueStacks…" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" />
           <TextBlock x:Name="Hardware" Text="Mirando tu equipo…" Style="{StaticResource Hint}" />
         </StackPanel>
       </g:LiquidGlass>

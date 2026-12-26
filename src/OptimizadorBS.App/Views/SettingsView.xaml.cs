@@ -35,7 +35,7 @@ public sealed partial class SettingsView : UserControl
         (Tune.IsOn, Power.IsOn, Gpu.IsOn, CloseIt.IsOn) = (prefs.TuneEmulator, prefs.Power, prefs.Gpu && hardware.HasDedicatedGpu, prefs.CloseEmulator);
         Gpu.Enabled = hardware.HasDedicatedGpu;
         GpuHint.Text = hardware.HasDedicatedGpu ? "Solo para BlueStacks." : "Este equipo no tiene gráfica dedicada.";
-        Which.Text = _state.Selected?.ToString() ?? "No encuentro BlueStacks en este equipo.";
+        Which.Text = _state.Selected?.Detected ?? "No encuentro BlueStacks en este equipo.";
         Safety.Visibility = hardware.MemoryIntegrityEnabled || hardware.HypervisorPresent ? Visibility.Visible : Visibility.Collapsed;
         SafetyText.Text = "Windows usa virtualización" + (hardware.MemoryIntegrityEnabled ? " e integridad de memoria" : "") +
             ". Puede restar algo de rendimiento, pero protege tu equipo: esta app no lo desactiva.";

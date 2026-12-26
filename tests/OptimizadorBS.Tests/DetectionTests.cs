@@ -70,3 +70,42 @@ public class ChosenValuesTests
         Assert.Equal(expected, new World().Optimizer.Recommend(hardware, instance).MaxFps);
     }
 }
+
+public class VersionTests
+{
+    [Fact]
+    public void Reports_the_exact_version_of_each_edition()
+    {
+        using var world = new World();
+        world.AddV5();
+        world.AddV4();
+        Assert.Equal(["5.21.0.1", "4.280.0.1"], world.Optimizer.DetectEmulators().Select(e => e.Version));
+    }
+
+    [Fact]
+    public void Ignores_versions_before_4()
+    {
+        using var world = new World();
+        world.AddV4();
+        world.Registry.Add(@"SOFTWARE\BlueStacks", "Version", "3.7.44.1625", RegistryView.Registry32);
+        Assert.Empty(world.Optimizer.DetectEmulators());
+    }
+
+    [Theory]
+    [InlineData("5.21.615.1015", 5)]
+    [InlineData("4.280.0.1022", 4)]
+    [InlineData("", null)]
+    [InlineData("beta", null)]
+    public void Reads_the_major_number(string version, int? expected) => Assert.Equal(expected, Detection.Major(version));
+
+    [Fact]
+    public void Name_follows_the_real_number() =>
+        Assert.Equal("BlueStacks 6", Detection.DisplayName("BlueStacks_nxt", EmulatorGeneration.V5, 6));
+
+    [Theory]
+    [InlineData("Pie64", "Android 9 (64 bits)")]
+    [InlineData("Nougat32_1", "Android 7 (32 bits)")]
+    [InlineData("Rvc64", "Android 11 (64 bits)")]
+    [InlineData("Android", null)]
+    public void Android(string id, string? expected) => Assert.Equal(expected, AndroidVersion.Describe(id));
+}

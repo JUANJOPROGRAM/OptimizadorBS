@@ -6,6 +6,13 @@ namespace OptimizadorBS.App;
 public sealed record Target(EmulatorInstall Install, EmulatorInstance? Instance)
 {
     public string Key => $"{Install.Id}/{Instance?.Id}";
+    /// <summary>Edición, versión exacta y Android: "BlueStacks 5 · versión 5.21.0.1 · Android 9 (64 bits)".</summary>
+    public string Detected => string.Join(" · ", new[]
+    {
+        Install.DisplayName,
+        Install.Version.Length > 0 ? "versión " + Install.Version : "versión desconocida",
+        Instance is null ? null : AndroidVersion.Describe(Instance.Id),
+    }.OfType<string>());
     public override string ToString() => Instance is null ? $"{Install.DisplayName} · {Install.Version}" : $"{Install.DisplayName} · {Instance.DisplayName} ({Instance.Id})";
 }
 

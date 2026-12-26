@@ -194,19 +194,19 @@ internal sealed class World : IDisposable
         "bst.instance.Pie64.max_fps=\"60\"", "bst.instance.Pie64.ram=\"2048\"",
         "bst.instance.Pie64.vulkan_supported=\"1\"", "bst.other=\"\"", "");
 
-    private string Install(string folder, string key, RegistryView view = RegistryView.Registry64)
+    private string Install(string folder, string key, string version, RegistryView view = RegistryView.Registry64)
     {
         var dir = Path.Combine(Root, folder);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "HD-Player.exe"), "");
         Registry.Add($@"SOFTWARE\{key}", "InstallDir", dir + "\\", view);
-        Registry.Add($@"SOFTWARE\{key}", "Version", "1.0", view);
+        Registry.Add($@"SOFTWARE\{key}", "Version", version, view);
         return dir;
     }
 
     public EmulatorInstall AddV5(string? conf = null)
     {
-        Install("v5", "BlueStacks_nxt");
+        Install("v5", "BlueStacks_nxt", "5.21.0.1");
         Directory.CreateDirectory(Path.GetDirectoryName(ConfPath)!);
         File.WriteAllBytes(ConfPath, System.Text.Encoding.UTF8.GetBytes(conf ?? Conf()));
         Registry.Add(@"SOFTWARE\BlueStacks_nxt", "UserDefinedDir", Path.GetDirectoryName(ConfPath)!);
@@ -215,9 +215,9 @@ internal sealed class World : IDisposable
 
     public const string Guest = @"SOFTWARE\BlueStacks\Guests\Android";
 
-    public EmulatorInstall AddV4()
+    public EmulatorInstall AddV4(string version = "4.280.0.1")
     {
-        Install("v4", "BlueStacks", RegistryView.Registry32);
+        Install("v4", "BlueStacks", version, RegistryView.Registry32);
         Registry.Add(Guest, "Memory", 1800, RegistryView.Registry32);
         Registry.Add(Guest + @"\Config", "VCPUs", 2, RegistryView.Registry32);
         Registry.Add(Guest, "FPS", 60, RegistryView.Registry32);

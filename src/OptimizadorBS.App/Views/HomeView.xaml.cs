@@ -31,6 +31,7 @@ public sealed partial class HomeView : UserControl
         Emulators.SelectedItem = _state.Selected;
         Emulators.PlaceholderText = _state.Targets.Count == 0 ? "No encuentro BlueStacks 4 ni 5" : "";
         _filling = false;
+        Detected.Text = _state.Selected is { } found ? "Detectado: " + found.Detected : "No detecto BlueStacks 4 ni 5 en este equipo.";
         ShowHardware();
         Enable(!_state.Busy);
         if (!_state.Busy && !_finished) Preview();

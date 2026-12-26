@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Microsoft.Win32;
 
@@ -31,22 +32,32 @@ internal sealed class Detection(IRegistry registry)
         if (Text(view, key, "InstallDir") is not { } installDir) return null;
         var player = Path.Combine(installDir, "HD-Player.exe");
         if (!File.Exists(player)) return null;
-        var version = Text(view, key, "Version") ?? "";
+        // El registro manda; si no lo dice, lo dice el propio programa.
+        var version = Text(view, key, "Version") ?? FileVersionInfo.GetVersionInfo(player).ProductVersion?.Trim() ?? "";
+        var major = Major(version);
+        if (major is < 4) return null; // BlueStacks 3 y anteriores guardan los ajustes de otra forma
         var dataDir = Text(view, key, "UserDefinedDir");
         var conf = dataDir is null ? null : Path.Combine(dataDir, "bluestacks.conf");
         if (conf is not null && File.Exists(conf))
-            return new(name, DisplayName(name, EmulatorGeneration.V5), EmulatorGeneration.V5, version, installDir,
+            return new(name, DisplayName(name, EmulatorGeneration.V5, major), EmulatorGeneration.V5, version, installDir,
                 dataDir, conf, player, ReadV5(conf));
         if (!registry.SubKeyNames(RegistryHive.LocalMachine, view, key).Contains("Guests", StringComparer.OrdinalIgnoreCase))
             return null;
-        return new(name, DisplayName(name, EmulatorGeneration.V4), EmulatorGeneration.V4, version, installDir,
+        return new(name, DisplayName(name, EmulatorGeneration.V4, major), EmulatorGeneration.V4, version, installDir,
             dataDir, null, player, ReadV4(view, key));
     }
 
-    internal static string DisplayName(string key, EmulatorGeneration generation)
+    internal static int? Major(string version) =>
+        int.TryParse(version.Split('.')[0], NumberStyles.None, CultureInfo.InvariantCulture, out var n) ? n : null;
+
+    /// <summary>
+    /// El número sale de la versión real. <paramref name="generation"/> solo dice dónde guarda los ajustes,
+    /// y sirve de respaldo si no se sabe la versión.
+    /// </summary>
+    internal static string DisplayName(string key, EmulatorGeneration generation, int? major = null)
     {
         var suffix = key["BlueStacks".Length..].Trim('_');
-        var name = generation == EmulatorGeneration.V5 ? "BlueStacks 5" : "BlueStacks 4";
+        var name = $"BlueStacks {major ?? (generation == EmulatorGeneration.V5 ? 5 : 4)}";
         if (suffix.Length == 0 || suffix.Equals("nxt", StringComparison.OrdinalIgnoreCase)
             || suffix.Equals("bgp", StringComparison.OrdinalIgnoreCase)) return name;
         if (suffix.Contains("msi", StringComparison.OrdinalIgnoreCase)) return $"{name} (MSI)";
