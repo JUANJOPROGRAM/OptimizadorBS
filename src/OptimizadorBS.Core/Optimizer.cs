@@ -63,6 +63,9 @@ public sealed partial class Optimizer : IOptimizer
             if (found.Count > 0)
                 result.Add(new(app.Id, app.Name, app.Reason, app.Recommended, found.Count, (int)(found.Sum(p => p.WorkingSet) >> 20)));
         }
+        foreach (var app in OpenApps.Find(processes, env.Processes.Describe).OrderByDescending(a => a.Processes.Sum(p => p.WorkingSet)))
+            result.Add(new(app.Id, app.Name, app.HasWindow ? "Abierto ahora." : "En segundo plano, sin ventana.", false,
+                app.Processes.Count, (int)(app.Processes.Sum(p => p.WorkingSet) >> 20)));
         return result;
     }
 

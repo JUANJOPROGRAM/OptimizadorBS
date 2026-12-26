@@ -18,14 +18,15 @@ public sealed partial class ProcessesView : UserControl
 
     private void Fill()
     {
-        Apps.Children.Clear();
+        foreach (Panel list in new[] { Apps, Others, Services, OtherServices }) list.Children.Clear();
         foreach (var app in _state.Apps)
-            Add(Apps, app.Name, $"{app.RamMb} MB · {app.Reason}", _state.Wants(app), on => _state.Prefs.Apps[app.Id] = on);
-        if (_state.Apps.Count == 0) Empty(Apps, "No hay ningún programa conocido que convenga cerrar.");
-        Services.Children.Clear();
-        foreach (var service in _state.Services.Where(s => s.Running).OrderByDescending(s => s.Recommended))
-            Add(Services, service.DisplayName, service.Reason, _state.Wants(service), on => _state.Prefs.Services[service.Name] = on);
-        if (Services.Children.Count == 0) Empty(Services, "No hay servicios que detener.");
+            Add(app.Recommended ? Apps : Others, app.Name, $"{app.RamMb} MB · {app.Reason}", _state.Wants(app), on => _state.Prefs.Apps[app.Id] = on);
+        foreach (var service in _state.Services.Where(s => s.Running))
+            Add(service.Recommended ? Services : OtherServices, service.DisplayName, service.Reason, _state.Wants(service), on => _state.Prefs.Services[service.Name] = on);
+        if (Apps.Children.Count == 0) Empty(Apps, "Nada que cerrar: no hay ninguno abierto.");
+        if (Others.Children.Count == 0) Empty(Others, "No hay más programas abiertos.");
+        if (Services.Children.Count == 0) Empty(Services, "Ya están todos detenidos.");
+        if (OtherServices.Children.Count == 0) Empty(OtherServices, "No hay ninguno en marcha.");
     }
 
     private void Add(Panel list, string name, string detail, bool on, Action<bool> save)

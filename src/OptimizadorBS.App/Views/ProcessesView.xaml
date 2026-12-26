@@ -8,12 +8,18 @@
         <TextBlock Text="Programas" Style="{StaticResource H1}" />
         <g:GlassButton x:Name="Reload" Text="Volver a mirar" Icon="&#xE72C;" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnReload" />
       </Grid>
-      <TextBlock Text="Programas abiertos" Style="{StaticResource H2}" />
-      <TextBlock Text="Marca los que quieras cerrar y guarda antes tu trabajo. Discord, Spotify y tu navegador nunca se tocan." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
+      <TextBlock Text="Abiertos que conviene cerrar" Style="{StaticResource H2}" />
+      <TextBlock Text="Gastan recursos y no hacen falta para jugar. Vienen marcados; quita los que quieras conservar." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
       <Border Style="{StaticResource Card}"><StackPanel x:Name="Apps" /></Border>
-      <TextBlock Text="Servicios de Windows" Style="{StaticResource H2}" Margin="0,18,0,0" />
+      <TextBlock Text="Otros programas abiertos" Style="{StaticResource H2}" Margin="0,18,0,0" />
+      <TextBlock Text="¿Los usas mientras juegas? Marca los que no y guarda antes tu trabajo. Discord, Spotify, tu navegador, los controladores y el antivirus no salen aquí: nunca se tocan." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
+      <Border Style="{StaticResource Card}"><StackPanel x:Name="Others" /></Border>
+      <TextBlock Text="Servicios que conviene detener" Style="{StaticResource H2}" Margin="0,18,0,0" />
       <TextBlock Text="Se detienen solo hasta que reinicies o pulses Deshacer. Windows pedirá permiso de administrador." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
       <Border Style="{StaticResource Card}"><StackPanel x:Name="Services" /></Border>
+      <TextBlock Text="Servicios que quizá no uses" Style="{StaticResource H2}" Margin="0,18,0,0" />
+      <TextBlock Text="Lee para qué sirve cada uno y marca solo los que no necesites." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
+      <Border Style="{StaticResource Card}"><StackPanel x:Name="OtherServices" /></Border>
     </StackPanel>
   </ScrollViewer>
 </UserControl>

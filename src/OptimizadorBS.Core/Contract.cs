@@ -47,7 +47,7 @@ public interface IOptimizer
     /// <summary>Velocidad real de un núcleo con carga breve (~1,5 s), en MHz. 0 si no se puede medir.</summary>
     Task<int> MeasureCpuMhzAsync(CancellationToken ct = default);
     EmulatorProfile Recommend(HardwareInfo hardware, EmulatorInstance instance);
-    /// <summary>Solo los del catálogo que están abiertos ahora.</summary>
+    /// <summary>Los programas abiertos que se pueden cerrar. Solo se recomiendan los del catálogo; el resto lo decide el usuario.</summary>
     IReadOnlyList<ClosableApp> FindApps();
     /// <summary>Solo los del catálogo que existen en este equipo.</summary>
     IReadOnlyList<StoppableService> FindServices();

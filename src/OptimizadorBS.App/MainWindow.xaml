@@ -4,30 +4,41 @@
         xmlns:g="using:OptimizadorBS.App.Glass"
         xmlns:v="using:OptimizadorBS.App.Views"
         Title="Optimizador BS">
-  <Grid x:Name="Root">
-    <!-- Lo que dobla el cristal. Quieto: se copia una sola vez por tema. -->
-    <Grid x:Name="Backdrop" Background="{ThemeResource CanvasBrush}" />
-    <Grid>
-      <Grid.ColumnDefinitions><ColumnDefinition Width="228" /><ColumnDefinition /></Grid.ColumnDefinitions>
-      <Grid x:Name="Pages" Grid.Column="1" Margin="0,40,0,0">
-        <v:HomeView x:Name="Home" />
-        <v:ProcessesView x:Name="Processes" Visibility="Collapsed" />
-        <v:SettingsView x:Name="Settings" Visibility="Collapsed" />
-        <v:AboutView x:Name="About" Visibility="Collapsed" />
+  <Grid x:Name="Root" Background="{ThemeResource CanvasBrush}" KeyDown="OnKey">
+    <!-- Se dibuja a su tamaño de diseño y se amplía entera cuando la ventana crece. -->
+    <Grid x:Name="Zoomed" HorizontalAlignment="Left" VerticalAlignment="Top">
+      <Grid.RenderTransform><ScaleTransform x:Name="Zoom" /></Grid.RenderTransform>
+      <!-- Todo lo que pasa por debajo de la barra lateral. -->
+      <Grid x:Name="Scene">
+        <!-- Lo que doblan los cristales de las secciones. Quieto: se copia una sola vez por tema. -->
+        <Grid x:Name="Backdrop" Background="{ThemeResource CanvasBrush}" />
+        <Grid x:Name="Pages" Margin="76,40,0,0">
+          <v:HomeView x:Name="Home" />
+          <v:ProcessesView x:Name="Processes" Visibility="Collapsed" />
+          <v:SettingsView x:Name="Settings" Visibility="Collapsed" />
+          <v:AboutView x:Name="About" Visibility="Collapsed" />
+        </Grid>
       </Grid>
-      <g:LiquidGlass Margin="10,10,0,10" Radius="20">
-        <StackPanel Margin="10,18,10,10" Spacing="3">
-          <StackPanel Orientation="Horizontal" Spacing="10" Margin="9,0,0,18">
-            <Image Source="ms-appx:///Assets/icono.png" Width="26" Height="26" AutomationProperties.AccessibilityView="Raw" />
-            <TextBlock Text="Optimizador BS" Style="{StaticResource H2}" FontSize="14" VerticalAlignment="Center" />
-          </StackPanel>
-          <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" Content="Inicio" IsChecked="True" Checked="OnNav" />
-          <RadioButton x:Name="NavProcesses" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Programas" Checked="OnNav" />
-          <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Tag="&#xE713;" Content="Ajustes" Checked="OnNav" />
-          <RadioButton x:Name="NavAbout" Style="{StaticResource Nav}" Tag="&#xE946;" Content="Acerca de" Checked="OnNav" />
+      <Border x:Name="SideShadow" Width="60" Margin="12" CornerRadius="19" HorizontalAlignment="Left" Background="{ThemeResource CardBrush}" Opacity="0" Translation="0,0,32"><Border.Shadow><ThemeShadow /></Border.Shadow></Border>
+      <g:LiquidGlass x:Name="Side" Width="64" Margin="10" Radius="20" Edge="20" Bend="64" HorizontalAlignment="Left">
+        <StackPanel Margin="10" Spacing="4">
+          <Grid Height="44" Margin="0,0,0,8">
+            <Button x:Name="Fold" Width="44" Height="44" Padding="0" CornerRadius="10" HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" Click="OnFold" AutomationProperties.Name="Abrir la barra lateral" ToolTipService.ToolTip="Abrir o cerrar la barra">
+              <FontIcon Glyph="&#xE700;" FontSize="16" />
+            </Button>
+            <TextBlock x:Name="SideTitle" Text="Optimizador BS" Style="{StaticResource H2}" FontSize="14" TextWrapping="NoWrap" Margin="54,0,0,0" VerticalAlignment="Center" Opacity="0" IsHitTestVisible="False" />
+          </Grid>
+            <RadioButton x:Name="NavHome" Style="{StaticResource Nav}" Tag="&#xE80F;" IsChecked="True" Checked="OnNav" AutomationProperties.Name="Inicio" ToolTipService.ToolTip="Inicio"><TextBlock x:Name="NavHomeText" Text="Inicio" Opacity="0" /></RadioButton>
+            <RadioButton x:Name="NavProcesses" Style="{StaticResource Nav}" Tag="&#xE71D;" Checked="OnNav" AutomationProperties.Name="Programas" ToolTipService.ToolTip="Programas"><TextBlock x:Name="NavProcessesText" Text="Programas" Opacity="0" /></RadioButton>
+            <RadioButton x:Name="NavSettings" Style="{StaticResource Nav}" Tag="&#xE713;" Checked="OnNav" AutomationProperties.Name="Ajustes" ToolTipService.ToolTip="Ajustes"><TextBlock x:Name="NavSettingsText" Text="Ajustes" Opacity="0" /></RadioButton>
+            <RadioButton x:Name="NavAbout" Style="{StaticResource Nav}" Tag="&#xE946;" Checked="OnNav" AutomationProperties.Name="Acerca de" ToolTipService.ToolTip="Acerca de"><TextBlock x:Name="NavAboutText" Text="Acerca de" Opacity="0" /></RadioButton>
         </StackPanel>
+        <!-- Borde del que se tira para abrirla o cerrarla. -->
+        <Grid x:Name="Grip" Width="14" HorizontalAlignment="Right" Background="Transparent" ManipulationMode="TranslateX" ManipulationStarted="OnGripStart" ManipulationDelta="OnGrip" ManipulationCompleted="OnGripEnd">
+          <Border Width="4" Height="36" CornerRadius="2" Background="{ThemeResource SecondaryBrush}" Opacity="0.45" />
+        </Grid>
       </g:LiquidGlass>
     </Grid>
-    <Grid x:Name="TitleArea" Height="40" VerticalAlignment="Top" Background="Transparent" />
+    <Grid x:Name="TitleArea" Height="40" Margin="100,0,0,0" VerticalAlignment="Top" Background="Transparent" />
   </Grid>
 </Window>

@@ -13,13 +13,15 @@ internal interface IRegistry
 }
 
 /// <summary><paramref name="Path"/> es null si Windows no deja leerla.</summary>
-internal sealed record ProcessEntry(int Id, string Name, string? Path, long WorkingSet, bool CurrentSession);
+internal sealed record ProcessEntry(int Id, string Name, string? Path, long WorkingSet, bool CurrentSession, bool HasWindow = false);
 
 internal interface IProcessControl
 {
     IReadOnlyList<ProcessEntry> List();
     void CloseMainWindow(int id);
     void Kill(int id);
+    /// <summary>Nombre que el programa se da a sí mismo; null si no lo dice.</summary>
+    string? Describe(string path);
     void Start(string path, IReadOnlyList<string> args);
 }
 

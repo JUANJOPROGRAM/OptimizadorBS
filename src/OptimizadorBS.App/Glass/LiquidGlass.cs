@@ -59,6 +59,11 @@ public static class GlassScene
     private static bool _light;
     internal static event Action? ThemeChanged;
 
+    /// <summary>Aumento de toda la interfaz. El cristal lo necesita para dibujarse nítido.</summary>
+    public static double Scale { get => _scale; set { if (_scale == value) return; _scale = value; ScaleChanged?.Invoke(); } }
+    private static double _scale = 1;
+    internal static event Action? ScaleChanged;
+
     /// <summary>Color liso de la ventana, donde la fuente no pinta.</summary>
     public static Color Canvas => _light ? Color.FromArgb(255, 0xF5, 0xF5, 0xF7) : Color.FromArgb(255, 0x1C, 0x1C, 0x1E);
     /// <summary>Color de las tarjetas, donde van interruptores, selectores y deslizadores.</summary>
@@ -162,7 +167,8 @@ public sealed class GlassCapture
                 _dirty = false;
                 if (!_source.IsLoaded || _source.ActualWidth < 1 || _source.ActualHeight < 1) break;
                 var bitmap = new RenderTargetBitmap();
-                await bitmap.RenderAsync(_source);
+                if (GlassScene.Scale == 1) await bitmap.RenderAsync(_source);
+                else await bitmap.RenderAsync(_source, (int)Math.Round(_source.ActualWidth * GlassScene.Scale), (int)Math.Round(_source.ActualHeight * GlassScene.Scale));
                 IBuffer pixels = await bitmap.GetPixelsAsync();
                 if (_users == 0 || bitmap.PixelWidth == 0) break;
                 byte[] copy = pixels.ToArray();
@@ -294,18 +300,22 @@ internal sealed partial class LensLayer : Grid
         {
             if (_entered) return;
             _entered = true;
+            GlassScene.ScaleChanged += Rescale;
+            Rescale();
             foreach (GlassCapture capture in _captures) capture.Enter(Redraw);
         };
         Unloaded += (_, _) =>
         {
             if (!_entered) return;
             _entered = false;
+            GlassScene.ScaleChanged -= Rescale;
             foreach (GlassCapture capture in _captures) capture.Leave(Redraw);
             Forget();
         };
     }
 
     private void Redraw() => _canvas.Invalidate();
+    private void Rescale() => _canvas.DpiScale = (float)GlassScene.Scale;
 
     // También al perder la tarjeta gráfica: todo lo de Win2D pertenece a un dispositivo.
     private void Forget()

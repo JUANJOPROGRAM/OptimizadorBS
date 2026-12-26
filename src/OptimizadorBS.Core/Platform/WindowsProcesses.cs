@@ -9,6 +9,7 @@ internal sealed class WindowsProcesses : IProcessControl
     {
         using var current = Process.GetCurrentProcess();
         var session = current.SessionId;
+        var windows = WithWindow();
         var result = new List<ProcessEntry>();
         foreach (var process in Process.GetProcesses())
         {
@@ -17,7 +18,7 @@ internal sealed class WindowsProcesses : IProcessControl
                 try
                 {
                     result.Add(new(process.Id, process.ProcessName, PathOf(process.Id),
-                        process.WorkingSet64, process.SessionId == session));
+                        process.WorkingSet64, process.SessionId == session, windows.Contains(process.Id)));
                 }
                 catch (InvalidOperationException) { } // terminó mientras se leía
             }
@@ -28,6 +29,32 @@ internal sealed class WindowsProcesses : IProcessControl
     public void CloseMainWindow(int id) => OnProcess(id, p => p.CloseMainWindow());
 
     public void Kill(int id) => OnProcess(id, p => p.Kill());
+
+    public string? Describe(string path)
+    {
+        try { return FileVersionInfo.GetVersionInfo(path).FileDescription; }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    /// <summary>Procesos con alguna ventana principal a la vista, también los de la Tienda, que viven dentro de otra.</summary>
+    private static HashSet<int> WithWindow()
+    {
+        var result = new HashSet<int>();
+        EnumWindows((window, _) =>
+        {
+            if (!IsWindowVisible(window) || GetWindow(window, 4 /* GW_OWNER */) != 0 || GetWindowTextLength(window) == 0) return true;
+            GetWindowThreadProcessId(window, out var id);
+            result.Add(id);
+            EnumChildWindows(window, (child, _) =>
+            {
+                GetWindowThreadProcessId(child, out var inner);
+                result.Add(inner);
+                return true;
+            }, 0);
+            return true;
+        }, 0);
+        return result;
+    }
 
     public void Start(string path, IReadOnlyList<string> args)
     {
@@ -62,6 +89,26 @@ internal sealed class WindowsProcesses : IProcessControl
         }
         finally { CloseHandle(handle); }
     }
+
+    private delegate bool WindowCallback(nint window, nint data);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumWindows(WindowCallback callback, nint data);
+
+    [DllImport("user32.dll")]
+    private static extern bool EnumChildWindows(nint parent, WindowCallback callback, nint data);
+
+    [DllImport("user32.dll")]
+    private static extern bool IsWindowVisible(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern nint GetWindow(nint window, uint command);
+
+    [DllImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+    private static extern int GetWindowTextLength(nint window);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetWindowThreadProcessId(nint window, out int processId);
 
     [DllImport("kernel32.dll")]
     private static extern nint OpenProcess(int access, bool inherit, int processId);

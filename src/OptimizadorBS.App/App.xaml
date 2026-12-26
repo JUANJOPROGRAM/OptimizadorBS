@@ -40,7 +40,7 @@
       <Style x:Key="Card" TargetType="Border"><Setter Property="Background" Value="{ThemeResource CardBrush}" /><Setter Property="BorderBrush" Value="{ThemeResource HairlineBrush}" /><Setter Property="BorderThickness" Value="1" /><Setter Property="CornerRadius" Value="12" /><Setter Property="Padding" Value="16,0" /></Style>
       <Style x:Key="Row" TargetType="Border"><Setter Property="BorderBrush" Value="{ThemeResource HairlineBrush}" /><Setter Property="BorderThickness" Value="0,1,0,0" /><Setter Property="Padding" Value="0,11" /><Setter Property="MinHeight" Value="50" /></Style>
       <Style x:Key="RowFirst" TargetType="Border" BasedOn="{StaticResource Row}"><Setter Property="BorderThickness" Value="0" /></Style>
-      <Style x:Key="Page" TargetType="StackPanel"><Setter Property="MaxWidth" Value="720" /><Setter Property="Margin" Value="32,8,32,32" /><Setter Property="Spacing" Value="10" /></Style>
+      <Style x:Key="Page" TargetType="StackPanel"><Setter Property="MaxWidth" Value="1240" /><Setter Property="Margin" Value="32,8,32,32" /><Setter Property="Spacing" Value="10" /></Style>
 
       <!-- Entrada de la barra lateral. Tag = icono. -->
       <Style x:Key="Nav" TargetType="RadioButton">
@@ -62,7 +62,7 @@
               </VisualStateManager.VisualStateGroups>
               <Border x:Name="Hover" Opacity="0" CornerRadius="9" Background="{ThemeResource NavHoverBrush}" />
               <Border x:Name="Selected" Opacity="0" CornerRadius="9" Background="{ThemeResource NavSelectedBrush}" />
-              <StackPanel Orientation="Horizontal" Spacing="11" Margin="11,0">
+              <StackPanel Orientation="Horizontal" Spacing="14" Margin="14,0">
                 <FontIcon x:Name="Icon" Glyph="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="16" />
                 <ContentPresenter x:Name="Label" Content="{TemplateBinding Content}" FontSize="14" VerticalAlignment="Center" />
               </StackPanel>

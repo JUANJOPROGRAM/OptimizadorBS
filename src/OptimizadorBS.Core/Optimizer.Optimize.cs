@@ -37,8 +37,15 @@ public sealed partial class Optimizer
         foreach (var appId in plan.AppIds.Distinct())
         {
             var app = Catalog.Apps.FirstOrDefault(a => a.Id == appId);
-            var title = $"Cerrando {app?.Name ?? appId}";
-            steps.Run($"app:{appId}", title, () => app is null ? Outcome.Failed("No está en la lista de aplicaciones permitidas.") : Close(app));
+            if (app is not null)
+            {
+                steps.Run($"app:{appId}", $"Cerrando {app.Name}", () => Close(app));
+                continue;
+            }
+            // Se busca otra vez: así vuelve a pasar por las protecciones justo antes de cerrar.
+            var other = FindOther(appId);
+            steps.Run($"app:{appId}", $"Cerrando {other?.Name ?? appId.Replace("app:", "")}",
+                () => other is null ? Outcome.Skipped("No estaba abierta.") : Close(other));
         }
 
         foreach (var name in plan.ServiceNames.Distinct(StringComparer.OrdinalIgnoreCase))

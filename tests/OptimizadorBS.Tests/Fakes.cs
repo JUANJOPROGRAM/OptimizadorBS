@@ -60,8 +60,10 @@ internal sealed class FakeProcesses : IProcessControl
     public readonly HashSet<string> ObeysClose = new(StringComparer.OrdinalIgnoreCase);
     private int next = 100;
 
-    public void Add(string name, string? path = null, bool currentSession = true) =>
-        Running.Add(new(next++, name, path ?? $@"C:\fake\{name}.exe", 50L << 20, currentSession));
+    public void Add(string name, string? path = null, bool currentSession = true, bool window = false) =>
+        Running.Add(new(next++, name, path ?? $@"C:\fake\{name}.exe", 50L << 20, currentSession, window));
+
+    public string? Describe(string path) => Path.GetFileNameWithoutExtension(path) + " App";
 
     public IReadOnlyList<ProcessEntry> List() => Running.ToList();
 
