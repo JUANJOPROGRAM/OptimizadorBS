@@ -9,6 +9,8 @@ dotnet test tests/OptimizadorBS.Tests --nologo
 if (Test-Path publicado) { Remove-Item publicado -Recurse -Force }
 dotnet publish src/OptimizadorBS.App -c Release -o publicado -p:Version=$Version -p:DebugType=none --nologo
 if (-not (Test-Path publicado/OptimizadorBS.pri)) { throw 'Falta OptimizadorBS.pri: la app publicada no abriría.' }
+# vpk no repite versión: se rehace el paquete local si ya existía.
+if (Test-Path $Salida) { Get-ChildItem $Salida -Filter "*-$Version-*.nupkg" | Remove-Item }
 dotnet tool restore
 dotnet vpk pack --packId OptimizadorBS --packVersion $Version --packDir publicado --mainExe OptimizadorBS.exe `
     --packTitle 'Optimizador BS' --packAuthors JUANJOPROGRAM --icon src/OptimizadorBS.App/Assets/icono.ico --outputDir $Salida
