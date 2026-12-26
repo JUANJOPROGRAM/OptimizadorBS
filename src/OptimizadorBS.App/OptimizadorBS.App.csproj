@@ -28,6 +28,7 @@
     <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
+    <Content Include="Assets\icono.png" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="Assets\icono.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>

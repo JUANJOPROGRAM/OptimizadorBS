@@ -29,9 +29,15 @@ public readonly record struct GlassMaterial(double Blur, double Veil, double Dim
     // El más translúcido lleva un velo blanco suave (Tone = 1), medido en el cristal de iOS.
     private static readonly GlassMaterial Clear = new(0.5, 0.15, 0.57, 1.1, 1);
 
+    // En claro el velo es blanco y no se apaga nada: el texto de encima es oscuro.
+    private static readonly GlassMaterial LightOpaque = new(14, 0.92, 0, 0.6, 0.98);
+    private static readonly GlassMaterial LightBalanced = new(2.5, 0.52, 0, 1, 1);
+    private static readonly GlassMaterial LightClear = new(0.5, 0.2, 0, 1.1, 1);
+
     public static GlassMaterial At(double clarity)
     {
         double level = (double.IsNaN(clarity) ? 50 : Math.Clamp(clarity, 0, 100)) / 50;
+        if (GlassScene.Light) return level < 1 ? Mix(LightOpaque, LightBalanced, level) : Mix(LightBalanced, LightClear, level - 1);
         return level < 1 ? Mix(Opaque, Balanced, level) : Mix(Balanced, Clear, level - 1);
     }
 
@@ -47,6 +53,19 @@ public readonly record struct GlassMaterial(double Blur, double Veil, double Dim
 public static class GlassScene
 {
     public static FrameworkElement? Default { get; set; }
+
+    /// <summary>Tema claro. Cambiarlo redibuja todos los cristales.</summary>
+    public static bool Light { get => _light; set { _light = value; ThemeChanged?.Invoke(); GlassLevel.Clarity = GlassLevel.Clarity; } }
+    private static bool _light;
+    internal static event Action? ThemeChanged;
+
+    /// <summary>Color liso de la ventana, donde la fuente no pinta.</summary>
+    public static Color Canvas => _light ? Color.FromArgb(255, 0xF5, 0xF5, 0xF7) : Color.FromArgb(255, 0x1C, 0x1C, 0x1E);
+    /// <summary>Color de las tarjetas, donde van interruptores, selectores y deslizadores.</summary>
+    public static Color Card => _light ? Colors.White : Color.FromArgb(255, 0x2A, 0x2A, 0x2D);
+    public static Color Ink => _light ? Color.FromArgb(255, 0x1D, 0x1D, 0x1F) : Color.FromArgb(255, 0xF5, 0xF5, 0xF7);
+    /// <summary>Relleno de los controles en reposo, para que se distingan sobre un fondo liso.</summary>
+    public static Color Fill => _light ? Color.FromArgb(0x2E, 0x78, 0x78, 0x80) : Color.FromArgb(0x5C, 0x78, 0x78, 0x80);
 }
 
 /// <summary>Nivel general, de 0 a 100, para todos los cristales sin nivel propio.</summary>
@@ -187,6 +206,7 @@ internal sealed partial class LensLayer : Grid
             float drop;     // 1 = gota
             float unit;     // píxeles por unidad
             float veilTone; // claridad del velo
+            float light;    // 1 = tema claro
         };
 
         // xy: hacia fuera; z: distancia al borde, negativa dentro.
@@ -229,8 +249,10 @@ internal sealed partial class LensLayer : Grid
             color = drop > 0.5 ? color + 0.05 + 0.05 * t * t : panel;
 
             float glint = abs(dot(shape.xy, normalize(float2(-0.55, -0.84))));
-            float rim = smoothstep(-1.1 * unit, -0.2 * unit, shape.z) * (0.05 + 0.20 * glint * glint * glint);
-            color += rim * (drop > 0.5 ? 1.5 : 1);
+            float stroke = smoothstep(-1.1 * unit, -0.2 * unit, shape.z);
+            float rim = stroke * (0.05 + 0.20 * glint * glint * glint);
+            // Sobre blanco un filo blanco no se ve: ahí es una sombra fina.
+            color += light > 0.5 ? -0.5 * rim - 0.05 * stroke : rim * (drop > 0.5 ? 1.5 : 1);
             return float4(saturate(color), 1) * cover;
         }
         """;
@@ -239,7 +261,7 @@ internal sealed partial class LensLayer : Grid
     private static readonly Lazy<byte[]> Code = new(() => Compile(Source));
 
     private readonly bool _toned;
-    private readonly Color _behind;
+    private readonly Func<Color> _behind; // se pregunta al dibujar: el tema puede cambiar
     private readonly FrameworkElement[] _sources;
     private readonly GlassCapture[] _captures;
     private readonly CanvasBitmap?[] _bitmaps;
@@ -256,7 +278,7 @@ internal sealed partial class LensLayer : Grid
     private GlassMaterial _material;
     private bool _entered;
 
-    public LensLayer(bool toned, Color behind, params FrameworkElement[] sources)
+    public LensLayer(bool toned, Func<Color> behind, params FrameworkElement[] sources)
     {
         (_toned, _behind, _sources) = (toned, behind, sources);
         _captures = Array.ConvertAll(sources, GlassCapture.Of);
@@ -343,7 +365,7 @@ internal sealed partial class LensLayer : Grid
 
         using (CanvasDrawingSession drawing = _picture.CreateDrawingSession())
         {
-            drawing.Clear(_behind);
+            drawing.Clear(_behind());
             for (int i = 0; i < _captures.Length; i++)
             {
                 GlassCapture capture = _captures[i];
@@ -377,6 +399,7 @@ internal sealed partial class LensLayer : Grid
         _lens.Properties["drop"] = _toned ? 0f : 1f;
         _lens.Properties["unit"] = unit;
         _lens.Properties["veilTone"] = (float)_material.Tone;
+        _lens.Properties["light"] = GlassScene.Light ? 1f : 0f;
         using (CanvasDrawingSession drawing = _result!.CreateDrawingSession())
         {
             drawing.Clear(Colors.Transparent);
@@ -436,8 +459,9 @@ public partial class LiquidGlass : Grid
     public double Edge { get => (double)GetValue(EdgeProperty); set => SetValue(EdgeProperty, value); }
     public double Bend { get => (double)GetValue(BendProperty); set => SetValue(BendProperty, value); }
 
-    /// <summary>Color de la ventana donde el contenido no pinta.</summary>
-    public Color Behind { get; set; } = Colors.Black;
+    /// <summary>Sin lente ni fondo: para lo que ya va encima de otro cristal.</summary>
+    public bool Flat { get => _flat; set { _flat = value; Rebuild(); } }
+    private bool _flat;
 
     /// <summary>Nivel propio, de 0 a 100. Sin poner, sigue a <see cref="GlassLevel"/>.</summary>
     public double Clarity { get => (double)GetValue(ClarityProperty); set => SetValue(ClarityProperty, value); }
@@ -456,6 +480,7 @@ public partial class LiquidGlass : Grid
         Loaded += (_, _) =>
         {
             GlassLevel.Changed += Refresh;
+            GlassScene.ThemeChanged += Rebuild;
             LayoutUpdated += OnLayout;
             for (DependencyObject? up = VisualTreeHelper.GetParent(this); up is not null; up = VisualTreeHelper.GetParent(up))
                 if (up is ScrollViewer scroller) { scroller.ViewChanged += OnScrolled; _scrollers.Add(scroller); }
@@ -464,6 +489,7 @@ public partial class LiquidGlass : Grid
         Unloaded += (_, _) =>
         {
             GlassLevel.Changed -= Refresh;
+            GlassScene.ThemeChanged -= Rebuild;
             LayoutUpdated -= OnLayout;
             foreach (ScrollViewer scroller in _scrollers) scroller.ViewChanged -= OnScrolled;
             _scrollers.Clear();
@@ -479,9 +505,9 @@ public partial class LiquidGlass : Grid
         if (!IsLoaded) return;
         _stage.Children.Clear();
         _layer = null;
-        if ((Source ?? GlassScene.Default) is { } source && Allowed)
+        if (!Flat && (Source ?? GlassScene.Default) is { } source && Allowed)
         {
-            _layer = new LensLayer(true, Behind, source);
+            _layer = new LensLayer(true, () => GlassScene.Canvas, source);
             Canvas.SetLeft(_layer, -Space);
             Canvas.SetTop(_layer, -Space);
             _stage.Children.Add(_layer);
@@ -504,9 +530,9 @@ public partial class LiquidGlass : Grid
         _stage.Clip = new RectangleGeometry { Rect = new Rect(0, 0, ActualWidth, ActualHeight) };
         _plain.CornerRadius = new CornerRadius(radius);
         // Sin lente: fondo liso, más o menos opaco según el nivel.
-        _plain.Background = _layer is not null
+        _plain.Background = _layer is not null || Flat
             ? null
-            : new SolidColorBrush(Color.FromArgb((byte)(255 * Math.Clamp(0.8 + 0.18 * material.Veil, 0, 1)), 0x2C, 0x2C, 0x2E));
+            : new SolidColorBrush(Color.FromArgb((byte)(255 * Math.Clamp(0.8 + 0.18 * material.Veil, 0, 1)), (byte)(GlassScene.Light ? 0xEC : 0x2C), (byte)(GlassScene.Light ? 0xEC : 0x2C), (byte)(GlassScene.Light ? 0xF0 : 0x2E)));
         if (_layer is null) return;
         Look();
         var half = new Vector2((float)ActualWidth / 2, (float)ActualHeight / 2);

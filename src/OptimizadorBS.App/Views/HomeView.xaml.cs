@@ -1,4 +1,3 @@
-using Microsoft.UI;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
@@ -10,6 +9,7 @@ namespace OptimizadorBS.App.Views;
 public sealed partial class HomeView : UserControl
 {
     private readonly Dictionary<string, (TextBlock Icon, TextBlock Title, TextBlock Detail)> _rows = [];
+    private readonly Dictionary<string, StepState> _states = [];
     private AppState _state = null!;
     private bool _filling, _finished;
     private int _mhz;
@@ -19,7 +19,9 @@ public sealed partial class HomeView : UserControl
     public void Attach(AppState state)
     {
         _state = state;
+        Bar.Source = Content1;
         state.Changed += Fill;
+        ActualThemeChanged += (_, _) => { foreach (string id in _states.Keys) Tone(id); };
         // Al volver de otra sección, el resumen refleja lo que se haya elegido allí.
         RegisterPropertyChangedCallback(VisibilityProperty, (_, _) => { if (Visibility == Visibility.Visible && !_state.Busy && !_finished) Preview(); });
     }
@@ -29,9 +31,10 @@ public sealed partial class HomeView : UserControl
         _filling = true;
         Emulators.ItemsSource = _state.Targets;
         Emulators.SelectedItem = _state.Selected;
-        Emulators.PlaceholderText = _state.Targets.Count == 0 ? "No encuentro BlueStacks 4 ni 5" : "";
+        Emulators.Visibility = _state.Targets.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         _filling = false;
-        Detected.Text = _state.Selected is { } found ? "Detectado: " + found.Detected : "No detecto BlueStacks 4 ni 5 en este equipo.";
+        Detected.Text = _state.Selected?.Install.DisplayName ?? "No encuentro BlueStacks";
+        DetectedInfo.Text = _state.Selected is { } found ? char.ToUpper(found.Details[0]) + found.Details[1..] : "Instala BlueStacks 4 o 5. Mientras tanto se puede optimizar solo Windows.";
         ShowHardware();
         Enable(!_state.Busy);
         if (!_state.Busy && !_finished) Preview();
@@ -40,11 +43,31 @@ public sealed partial class HomeView : UserControl
     private void ShowHardware()
     {
         if (_state.Hardware is not { } h) return;
-        string text = $"{h.CpuName.Trim()} · {h.PhysicalCores} núcleos\n{string.Join(" + ", h.Gpus)}\n{h.TotalRamMb / 1024.0:0} GB de RAM · pantalla a {h.RefreshHz} Hz";
-        if (_mhz > 0) text += $"\nVelocidad medida: {_mhz / 1000.0:0.0} GHz";
-        if (h.OnBattery) text += "\nEstás con batería: conecta el cargador para jugar.";
-        Hardware.Text = text;
+        Hardware.Children.Clear();
+        Fact("Procesador", $"{h.CpuName.Trim()} · {h.PhysicalCores} núcleos");
+        Fact("Gráfica", string.Join("\n", h.Gpus));
+        Fact("Memoria", $"{h.TotalRamMb / 1024.0:0} GB");
+        Fact("Pantalla", $"{h.RefreshHz} Hz");
+        if (_mhz > 0) Fact("Velocidad medida", $"{_mhz / 1000.0:0.0} GHz");
+        if (h.OnBattery) Fact("Batería", "Conecta el cargador para jugar.");
     }
+
+    private void Fact(string name, string value)
+    {
+        var text = new TextBlock { Text = value, Style = (Style)Application.Current.Resources["Hint"], FontSize = 14, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+        var line = new Grid { ColumnSpacing = 24, ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition() } };
+        line.Children.Add(new TextBlock { Text = name, Style = (Style)Application.Current.Resources["Label"] });
+        Grid.SetColumn(text, 1);
+        line.Children.Add(text);
+        AddRow(Hardware, line);
+    }
+
+    /// <summary>Fila de una tarjeta, con su línea de separación si no es la primera.</summary>
+    internal static void AddRow(Panel list, UIElement content) => list.Children.Add(new Border
+    {
+        Style = (Style)Application.Current.Resources[list.Children.Count == 0 ? "RowFirst" : "Row"],
+        Child = content,
+    });
 
     private void Enable(bool on)
     {
@@ -76,8 +99,8 @@ public sealed partial class HomeView : UserControl
         string apps = string.Join(", ", _state.Apps.Where(_state.Wants).Select(a => a.Name));
         if (apps.Length > 0) Row("p4", "\uE711", "Cerrar programas", apps);
         string services = string.Join(", ", _state.Services.Where(s => s.Running && _state.Wants(s)).Select(s => s.DisplayName));
-        if (services.Length > 0) Row("p5", "\uE71A", "Detener servicios", services + ". Windows te pedirá permiso.");
-        if (Steps.Children.Count == 0) Row("p0", "\uE946", "Nada seleccionado", "Elige algo en Emulador o en Programas.");
+        if (services.Length > 0) Row("p5", "\uE769", "Detener servicios", services + ". Windows te pedirá permiso.");
+        if (Steps.Children.Count == 0) Row("p0", "\uE946", "Nada seleccionado", "Elige algo en Ajustes o en Programas.");
     }
 
     private static string Describe(EmulatorProfile p, EmulatorInstance now)
@@ -90,7 +113,8 @@ public sealed partial class HomeView : UserControl
         if (p.Width is not null) Add("resolución", $"{now.Width}×{now.Height}", $"{p.Width}×{p.Height}");
         if (p.Renderer is not null) Add("gráficos", SettingsView.RendererName(now.Renderer), SettingsView.RendererName(p.Renderer));
         if (p.HardwareAstc && now.AstcMode is not null) parts.Add("texturas por hardware");
-        return string.Join(" · ", parts);
+        string text = string.Join(" · ", parts);
+        return text.Length == 0 ? text : char.ToUpper(text[0]) + text[1..];
     }
 
     // ---- Acciones ----
@@ -105,7 +129,7 @@ public sealed partial class HomeView : UserControl
         int after = await MeasureStep("cpu2", "Comprobando el resultado", progress);
         string speed = before > 0 && after > before * 1.15 ? $" Tu CPU pasó de {before / 1000.0:0.0} a {after / 1000.0:0.0} GHz." : "";
         string ram = result.FreedRamMb > 50 ? $" Se liberaron {result.FreedRamMb} MB de RAM." : "";
-        string failed = result.Failed > 0 ? $" {result.Failed} paso(s) no se pudieron hacer: míralos arriba." : "";
+        string failed = result.Failed > 0 ? $" {result.Failed} paso(s) no se pudieron hacer: míralos abajo." : "";
         Finished(result.Failed > 0 ? "Terminado con avisos" : "¡Listo para jugar!",
             $"{result.Done} pasos completados.{speed}{ram}{failed} Ya puedes cerrar el optimizador: los cambios se mantienen y así no gasta memoria.", _state.Selected is not null);
     });
@@ -115,7 +139,7 @@ public sealed partial class HomeView : UserControl
         OptimizationResult result = await _state.Optimizer.RestoreAsync(progress);
         await _state.RefreshAsync();
         Finished(result.Failed > 0 ? "Quedó algo sin deshacer" : "Todo como estaba",
-            result.Failed > 0 ? "Revisa los avisos de arriba y vuelve a pulsar Deshacer." : "Los programas que se cerraron no se vuelven a abrir solos.", false);
+            result.Failed > 0 ? "Revisa los avisos de abajo y vuelve a pulsar Deshacer." : "Los programas que se cerraron no se vuelven a abrir solos.", false);
     });
 
     private void OnMeasure(object sender, RoutedEventArgs e) => Work("Midiendo la CPU…", async progress =>
@@ -169,6 +193,9 @@ public sealed partial class HomeView : UserControl
         FinishText.Text = text;
         Play.Visibility = play ? Visibility.Visible : Visibility.Collapsed;
         Finish.Visibility = Visibility.Visible;
+        Go.Primary = !play; // solo una acción principal a la vez
+        Scroller.UpdateLayout();
+        Scroller.ChangeView(null, 0, null);
     }
 
     private void OnPlay(object sender, RoutedEventArgs e)
@@ -194,21 +221,33 @@ public sealed partial class HomeView : UserControl
         Finish.Visibility = Visibility.Collapsed;
         Steps.Children.Clear();
         _rows.Clear();
+        _states.Clear();
+        Go.Primary = true;
     }
 
     private void Show(StepReport step)
     {
-        (string icon, Color color) = step.State switch
-        {
-            StepState.Done => ("\uE73E", Color.FromArgb(255, 0x5B, 0xE5, 0x84)),
-            StepState.Skipped => ("\uE738", Color.FromArgb(255, 0xFF, 0xD6, 0x5A)),
-            StepState.Failed => ("\uE711", Color.FromArgb(255, 0xFF, 0x7B, 0x7B)),
-            _ => ("\uE895", Colors.White),
-        };
+        string icon = step.State switch { StepState.Done => "\uE73E", StepState.Skipped => "\uE738", StepState.Failed => "\uE711", _ => "\uE895" };
+        bool added = !_rows.ContainsKey(step.Id);
         Row(step.Id, icon, step.Title, step.Detail);
-        _rows[step.Id].Icon.Foreground = new SolidColorBrush(color);
-        Scroller.UpdateLayout();
-        Scroller.ChangeView(null, Scroller.ScrollableHeight, null);
+        _states[step.Id] = step.State;
+        Tone(step.Id);
+        // A media altura: abajo lo taparía la barra.
+        if (added) _rows[step.Id].Title.StartBringIntoView(new BringIntoViewOptions { VerticalAlignmentRatio = 0.5 });
+    }
+
+    private void Tone(string id)
+    {
+        bool light = ActualTheme == ElementTheme.Light;
+        TextBlock icon = _rows[id].Icon;
+        Color? color = _states[id] switch
+        {
+            StepState.Done => light ? Color.FromArgb(255, 0x24, 0x8A, 0x3D) : Color.FromArgb(255, 0x30, 0xD1, 0x58),
+            StepState.Skipped => light ? Color.FromArgb(255, 0x9A, 0x67, 0x00) : Color.FromArgb(255, 0xFF, 0xD6, 0x0A),
+            StepState.Failed => light ? Color.FromArgb(255, 0xD7, 0x00, 0x15) : Color.FromArgb(255, 0xFF, 0x69, 0x61),
+            _ => null,
+        };
+        if (color is { } c) icon.Foreground = new SolidColorBrush(c); else icon.ClearValue(TextBlock.ForegroundProperty);
     }
 
     private void Row(string id, string icon, string title, string detail)
@@ -216,14 +255,14 @@ public sealed partial class HomeView : UserControl
         if (!_rows.TryGetValue(id, out var row))
         {
             row = (new TextBlock { FontFamily = new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), FontSize = 16, Margin = new Thickness(0, 3, 0, 0) },
-                new TextBlock { FontSize = 14, FontWeight = Microsoft.UI.Text.FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap },
+                new TextBlock { Style = (Style)Application.Current.Resources["Label"] },
                 new TextBlock { Style = (Style)Application.Current.Resources["Hint"] });
             var line = new Grid { ColumnSpacing = 12, ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(20) }, new ColumnDefinition() } };
             var text = new StackPanel { Children = { row.Title, row.Detail } };
             Grid.SetColumn(text, 1);
             line.Children.Add(row.Icon);
             line.Children.Add(text);
-            Steps.Children.Add(line);
+            AddRow(Steps, line);
             _rows[id] = row;
         }
         (row.Icon.Text, row.Title.Text, row.Detail.Text) = (icon, title, detail);

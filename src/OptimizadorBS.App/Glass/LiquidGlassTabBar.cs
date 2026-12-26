@@ -53,15 +53,15 @@ public sealed partial class GlassTab
 [ContentProperty(Name = nameof(Tabs))]
 public partial class LiquidGlassTabBar : Grid
 {
-    private const double Inset = 4;
+    private const double Inset = 3;
     private const double Space = 40;               // lo que la gota puede recoger a su alrededor
     private const double HoldMilliseconds = 130;
     private const double Slop = 5;
     private static readonly Lazy<Style> TabStyle = new(MakeTabStyle);
 
-    private static readonly SolidColorBrush White = new(Colors.White);
     private readonly LiquidGlass _bar = new();
-    private readonly Border _pill = new() { Background = new SolidColorBrush(Color.FromArgb(33, 255, 255, 255)), HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() };
+    private readonly Border _fill = new() { IsHitTestVisible = false };
+    private readonly Border _pill = new() { HorizontalAlignment = HorizontalAlignment.Left, RenderTransform = new TranslateTransform() };
     private readonly Grid _row = new() { Margin = new Thickness(Inset) };
     private readonly Canvas _stage = new() { IsHitTestVisible = false };
     private readonly List<RadioButton> _buttons = [];
@@ -88,12 +88,9 @@ public partial class LiquidGlassTabBar : Grid
     public static readonly DependencyProperty SourceProperty = DependencyProperty.Register(
         nameof(Source), typeof(FrameworkElement), typeof(LiquidGlassTabBar), new PropertyMetadata(null, (d, _) => ((LiquidGlassTabBar)d).Rebuild()));
 
-    public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(
-        nameof(Accent), typeof(Brush), typeof(LiquidGlassTabBar), new PropertyMetadata(new SolidColorBrush(Color.FromArgb(255, 0x4A, 0xA3, 0xFF))));
 
     public int SelectedIndex { get => (int)GetValue(SelectedIndexProperty); set => SetValue(SelectedIndexProperty, value); }
     public FrameworkElement? Source { get => (FrameworkElement?)GetValue(SourceProperty); set => SetValue(SourceProperty, value); }
-    public Brush Accent { get => (Brush)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
 
     public LiquidGlassTabBar()
     {
@@ -101,11 +98,12 @@ public partial class LiquidGlassTabBar : Grid
         Children.Add(_bar);
         Children.Add(_stage);
         _row.Children.Add(_pill);
+        _bar.Children.Add(_fill);
         _bar.Children.Add(_row);
         Tabs.CollectionChanged += (_, _) => Rebuild();
-        SizeChanged += (_, _) => { _bar.Radius = ActualHeight / 2; double g = Math.Min(ActualHeight / 64, 1); _bar.Edge = 22 * g; _bar.Bend = 44 * g; Draw(); };
-        Loaded += (_, _) => Rebuild();
-        Unloaded += (_, _) => { Release(cancel: true); Stop(); };
+        SizeChanged += (_, _) => { _bar.Radius = ActualHeight / 2; _fill.CornerRadius = new CornerRadius(ActualHeight / 2); double g = Math.Min(ActualHeight / 64, 1); _bar.Edge = 22 * g; _bar.Bend = 44 * g; Draw(); };
+        Loaded += (_, _) => { GlassScene.ThemeChanged += Paint; Rebuild(); };
+        Unloaded += (_, _) => { GlassScene.ThemeChanged -= Paint; Release(cancel: true); Stop(); };
         _hold.Tick += (_, _) => BeginDrag();
         // Mantener el dedo no debe abrir menús ni desplazar la página.
         IsHoldingEnabled = false;
@@ -161,13 +159,23 @@ public partial class LiquidGlassTabBar : Grid
             _row.Children.Add(button);
             _buttons.Add(button);
         }
+        Paint();
         FrameworkElement? source = Source ?? GlassScene.Default;
         _bar.Source = source;
         _stage.Children.Clear();
-        _drop = source is not null && LiquidGlass.Allowed ? new LensLayer(false, _bar.Behind, source, _bar) : null;
+        _drop = source is not null && LiquidGlass.Allowed ? new LensLayer(false, () => GlassScene.Card, _bar) : null;
         if (_drop is not null) _stage.Children.Add(_drop);
         _position.Snap(SelectedIndex);
         Draw();
+    }
+
+    private void Paint()
+    {
+        _fill.Background = new SolidColorBrush(GlassScene.Fill);
+        _fill.CornerRadius = new CornerRadius(ActualHeight / 2);
+        _pill.Background = new SolidColorBrush(GlassScene.Light ? Colors.White : Color.FromArgb(0x38, 255, 255, 255));
+        foreach (RadioButton button in _buttons) button.Foreground = new SolidColorBrush(GlassScene.Ink);
+        GlassCapture.Of(_bar).Invalidate();
     }
 
     private void OnSelected()
@@ -274,8 +282,6 @@ public partial class LiquidGlassTabBar : Grid
         if (nearest != _nearest)
         {
             _nearest = nearest;
-            for (int i = 0; i < _buttons.Count; i++) _buttons[i].Foreground = i == nearest ? Accent : White;
-            // Cambiar un color no recoloca nada: hay que pedir otra copia para la gota.
             GlassCapture.Of(_bar).Invalidate();
         }
 

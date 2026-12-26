@@ -14,7 +14,12 @@ public static class Program
         if (AdminTasks.TryHandle(args, out int code)) return code;
         VelopackApp.Build().Run();
 
-        using var single = new Mutex(true, "OptimizadorBS.UnaSolaVentana", out bool first);
+#if DEBUG
+        const string name = "OptimizadorBS.Desarrollo"; // puede abrirse junto a la instalada
+#else
+        const string name = "OptimizadorBS.UnaSolaVentana";
+#endif
+        using var single = new Mutex(true, name, out bool first);
         if (!first) return 0;
 
         WinRT.ComWrappersSupport.InitializeComWrappers();

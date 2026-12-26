@@ -34,14 +34,16 @@ public sealed partial class ProcessesView : UserControl
         {
             IsChecked = on,
             HorizontalAlignment = HorizontalAlignment.Stretch,
-            Content = new StackPanel { Children = { new TextBlock { Text = name, FontSize = 14 }, new TextBlock { Text = detail, Style = (Style)Application.Current.Resources["Hint"] } } },
+            Padding = new Thickness(10, 0, 0, 0),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            Content = new StackPanel { Children = { new TextBlock { Text = name, Style = (Style)Application.Current.Resources["Label"] }, new TextBlock { Text = detail, Style = (Style)Application.Current.Resources["Hint"] } } },
         };
         AutomationProperties.SetName(box, name);
         box.Click += (_, _) => { save(box.IsChecked == true); _state.Prefs.Save(); };
-        list.Children.Add(box);
+        HomeView.AddRow(list, box);
     }
 
-    private static void Empty(Panel list, string text) => list.Children.Add(new TextBlock { Text = text, Style = (Style)Application.Current.Resources["Hint"] });
+    private static void Empty(Panel list, string text) => HomeView.AddRow(list, new TextBlock { Text = text, Style = (Style)Application.Current.Resources["Hint"], VerticalAlignment = VerticalAlignment.Center });
 
     private async void OnReload(object sender, RoutedEventArgs e)
     {

@@ -2,22 +2,18 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:g="using:OptimizadorBS.App.Glass">
-  <Grid ColumnSpacing="20">
-    <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition /></Grid.ColumnDefinitions>
-    <g:LiquidGlass Radius="26">
-      <Grid Margin="22,18" RowSpacing="10">
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-        <StackPanel><TextBlock Text="Programas abiertos" Style="{StaticResource H2}" /><TextBlock Text="Marca los que quieras cerrar. Discord, Spotify y tu navegador nunca se tocan. Guarda tu trabajo antes." Style="{StaticResource Hint}" /></StackPanel>
-        <ScrollViewer Grid.Row="1"><StackPanel x:Name="Apps" Spacing="4" Padding="0,0,12,0" /></ScrollViewer>
-        <g:GlassButton Grid.Row="2" x:Name="Reload" Text="Volver a mirar" Icon="&#xE72C;" Click="OnReload" />
+  <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Style="{StaticResource Page}">
+      <Grid Margin="0,0,0,14">
+        <TextBlock Text="Programas" Style="{StaticResource H1}" />
+        <g:GlassButton x:Name="Reload" Text="Volver a mirar" Icon="&#xE72C;" HorizontalAlignment="Right" VerticalAlignment="Center" Click="OnReload" />
       </Grid>
-    </g:LiquidGlass>
-    <g:LiquidGlass Grid.Column="1" Radius="26">
-      <Grid Margin="22,18" RowSpacing="10">
-        <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition /></Grid.RowDefinitions>
-        <StackPanel><TextBlock Text="Servicios de Windows" Style="{StaticResource H2}" /><TextBlock Text="Se detienen solo hasta que reinicies o pulses Deshacer. Windows pedirá permiso de administrador." Style="{StaticResource Hint}" /></StackPanel>
-        <ScrollViewer Grid.Row="1"><StackPanel x:Name="Services" Spacing="4" Padding="0,0,12,0" /></ScrollViewer>
-      </Grid>
-    </g:LiquidGlass>
-  </Grid>
+      <TextBlock Text="Programas abiertos" Style="{StaticResource H2}" />
+      <TextBlock Text="Marca los que quieras cerrar y guarda antes tu trabajo. Discord, Spotify y tu navegador nunca se tocan." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
+      <Border Style="{StaticResource Card}"><StackPanel x:Name="Apps" /></Border>
+      <TextBlock Text="Servicios de Windows" Style="{StaticResource H2}" Margin="0,18,0,0" />
+      <TextBlock Text="Se detienen solo hasta que reinicies o pulses Deshacer. Windows pedirá permiso de administrador." Style="{StaticResource Hint}" Margin="0,-6,0,0" />
+      <Border Style="{StaticResource Card}"><StackPanel x:Name="Services" /></Border>
+    </StackPanel>
+  </ScrollViewer>
 </UserControl>

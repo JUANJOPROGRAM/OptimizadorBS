@@ -7,9 +7,9 @@ public sealed record Target(EmulatorInstall Install, EmulatorInstance? Instance)
 {
     public string Key => $"{Install.Id}/{Instance?.Id}";
     /// <summary>Edición, versión exacta y Android: "BlueStacks 5 · versión 5.21.0.1 · Android 9 (64 bits)".</summary>
-    public string Detected => string.Join(" · ", new[]
+    public string Detected => $"{Install.DisplayName} · {Details}";
+    public string Details => string.Join(" · ", new[]
     {
-        Install.DisplayName,
         Install.Version.Length > 0 ? "versión " + Install.Version : "versión desconocida",
         Instance is null ? null : AndroidVersion.Describe(Instance.Id),
     }.OfType<string>());
@@ -40,6 +40,16 @@ public sealed class AppState
         Targets = [.. installs.SelectMany(i => i.Instances.Count == 0 ? [new Target(i, null)] : i.Instances.Select(x => new Target(i, x)))];
         Selected = Targets.FirstOrDefault(t => t.Key == Prefs.InstallId) ?? Targets.FirstOrDefault();
         Changed?.Invoke();
+    }
+
+    /// <summary>El usuario ha elegido otro tema.</summary>
+    public event Action? ThemeChanged;
+
+    public void SetTheme(string theme)
+    {
+        Prefs.Theme = theme;
+        Prefs.Save();
+        ThemeChanged?.Invoke();
     }
 
     public void Select(Target target)

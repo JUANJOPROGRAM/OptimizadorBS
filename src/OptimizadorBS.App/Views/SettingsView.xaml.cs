@@ -10,6 +10,7 @@ public sealed partial class SettingsView : UserControl
     private static readonly int[] RamValues = [2048, 3072, 4096, 6144, 8192];
     private static readonly (int W, int H)?[] Sizes = [null, (1280, 720), (1600, 900), (1920, 1080)];
     private static readonly string?[] Renderers = [null, "gl", "vlcn"];
+    private static readonly string[] Themes = ["Default", "Light", "Dark"];
     private AppState _state = null!;
     private bool _filling = true;
 
@@ -21,6 +22,7 @@ public sealed partial class SettingsView : UserControl
     {
         _state = state;
         Clarity.Value = state.Prefs.Clarity;
+        Look.SelectedIndex = Math.Max(0, Array.IndexOf(Themes, state.Prefs.Theme));
         state.Changed += Fill;
     }
 
@@ -36,7 +38,7 @@ public sealed partial class SettingsView : UserControl
         Gpu.Enabled = hardware.HasDedicatedGpu;
         GpuHint.Text = hardware.HasDedicatedGpu ? "Solo para BlueStacks." : "Este equipo no tiene gráfica dedicada.";
         Which.Text = _state.Selected?.Detected ?? "No encuentro BlueStacks en este equipo.";
-        Safety.Visibility = hardware.MemoryIntegrityEnabled || hardware.HypervisorPresent ? Visibility.Visible : Visibility.Collapsed;
+        SafetyText.Visibility = hardware.MemoryIntegrityEnabled || hardware.HypervisorPresent ? Visibility.Visible : Visibility.Collapsed;
         SafetyText.Text = "Windows usa virtualización" + (hardware.MemoryIntegrityEnabled ? " e integridad de memoria" : "") +
             ". Puede restar algo de rendimiento, pero protege tu equipo: esta app no lo desactiva.";
 
@@ -91,6 +93,8 @@ public sealed partial class SettingsView : UserControl
         _state.SetProfile(null);
         Fill();
     }
+
+    private void OnLook(object? sender, EventArgs e) { if (!_filling) _state.SetTheme(Themes[Look.SelectedIndex]); }
 
     private void OnClarity(object? sender, EventArgs e) => GlassLevel.Clarity = Clarity.Value;
 

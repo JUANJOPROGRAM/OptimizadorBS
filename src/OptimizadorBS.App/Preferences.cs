@@ -7,6 +7,8 @@ namespace OptimizadorBS.App;
 public sealed class Preferences
 {
     public double Clarity { get; set; } = 40;
+    /// <summary>Default = como Windows, Light o Dark.</summary>
+    public string Theme { get; set; } = "Default";
     public bool Power { get; set; } = true;
     public bool Gpu { get; set; } = true;
     public bool CloseEmulator { get; set; } = true;
@@ -17,7 +19,12 @@ public sealed class Preferences
     public Dictionary<string, bool> Apps { get; set; } = [];
     public Dictionary<string, bool> Services { get; set; } = [];
 
-    private static string PathName => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OptimizadorBS", "preferencias.json");
+#if DEBUG
+    private const string FileName = "preferencias-desarrollo.json"; // no pisa las de la app instalada
+#else
+    private const string FileName = "preferencias.json";
+#endif
+    private static string PathName => System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "OptimizadorBS", FileName);
 
     public static Preferences Load()
     {

@@ -14,7 +14,7 @@ public sealed partial class AboutView : UserControl
         _state = state;
         Version.Text = "Versión " + state.Updater.Version;
         Auto.IsOn = state.Prefs.CheckUpdates;
-        Status.Text = state.Updater.Installed ? "" : "Copia sin instalar: para actualizar desde aquí, usa el instalador de GitHub.";
+        Status.Text = state.Updater.Installed ? "Busca si hay una versión nueva." : "Copia sin instalar: para actualizar desde aquí, usa el instalador de GitHub.";
         Check.Enabled = state.Updater.Installed;
     }
 

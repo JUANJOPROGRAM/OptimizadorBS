@@ -17,7 +17,8 @@ namespace OptimizadorBS.App.Glass;
 /// <summary>Colores compartidos y plantilla vacía: el dibujo lo pone el cristal; el teclado y el lector de pantalla, el control real.</summary>
 internal static class GlassKit
 {
-    public static readonly Color Accent = Color.FromArgb(255, 0x4A, 0xA3, 0xFF);
+    public static Color Accent => GlassScene.Light ? Color.FromArgb(255, 0x00, 0x71, 0xE3) : Color.FromArgb(255, 0x0A, 0x84, 0xFF);
+    public static readonly Brush KnobEdge = new SolidColorBrush(Color.FromArgb(0x1F, 0, 0, 0));
 
     public static Style Bare(string type) => (Style)XamlReader.Load($$"""
         <Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType="{{type}}">
@@ -82,8 +83,8 @@ public sealed partial class GlassButton : LiquidGlass
 
     public GlassButton()
     {
-        Height = 42;
-        Radius = 21;
+        Height = 36;
+        Radius = 18;
         Edge = 16;
         Bend = 26;
         _stack.Children.Add(_icon);
@@ -102,7 +103,8 @@ public sealed partial class GlassButton : LiquidGlass
         _button.PointerExited += (_, _) => Set(false, false);
         _button.PointerCaptureLost += (_, _) => Set(false, _over);
         SizeChanged += (_, _) => Paint();
-        Unloaded += (_, _) => _loop.Stop();
+        Loaded += (_, _) => { GlassScene.ThemeChanged += Paint; Paint(); };
+        Unloaded += (_, _) => { GlassScene.ThemeChanged -= Paint; _loop.Stop(); };
     }
 
     public string Text { get => _text.Text; set { _text.Text = value; AutomationProperties.SetName(_button, value); } }
@@ -111,9 +113,10 @@ public sealed partial class GlassButton : LiquidGlass
     public double IconSize { get => _icon.FontSize; set => _icon.FontSize = value; }
     public Orientation Layout { get => _stack.Orientation; set => _stack.Orientation = value; }
 
-    /// <summary>Color que tiñe el cristal; transparente = sin tinte.</summary>
-    public Color Tint { get => _color; set { _color = value; Paint(); } }
-    private Color _color = Colors.Transparent;
+
+    /// <summary>La acción principal: azul y con texto blanco.</summary>
+    public bool Primary { get => _primary; set { _primary = value; Paint(); } }
+    private bool _primary;
 
     public bool Enabled { get => _button.IsEnabled; set { _button.IsEnabled = value; Opacity = value ? 1 : 0.45; } }
 
@@ -136,18 +139,23 @@ public sealed partial class GlassButton : LiquidGlass
     private void Paint()
     {
         _tint.CornerRadius = new CornerRadius(Math.Min(Radius, Math.Min(ActualWidth, ActualHeight) / 2));
-        double light = _down ? 0.16 : _over ? 0.09 : 0;
-        _tint.Background = _color.A == 0
-            ? new SolidColorBrush(Color.FromArgb((byte)(255 * light), 255, 255, 255))
-            : new SolidColorBrush(Color.FromArgb((byte)Math.Min(255, _color.A + 255 * light), _color.R, _color.G, _color.B));
+        double light = _down ? 0.16 : _over ? 0.08 : 0;
+        _text.Foreground = _icon.Foreground = new SolidColorBrush(Primary ? Colors.White : GlassScene.Ink);
+        Color fill = GlassScene.Fill;
+        // Sobre blanco se oscurece al pasar por encima; sobre negro se aclara.
+        byte shade = (byte)(GlassScene.Light && !Primary ? 0 : 255);
+        _tint.Background = new SolidColorBrush(Primary
+            ? Color.FromArgb(255, (byte)(255 * light * 0.5), (byte)(0x71 + (255 - 0x71) * light * 0.5), (byte)(0xE3 + (255 - 0xE3) * light * 0.5))
+            : Color.FromArgb((byte)(fill.A * 0.7 + 255 * light * 0.6), (byte)(fill.R + (shade - fill.R) * light), (byte)(fill.G + (shade - fill.G) * light), (byte)(fill.B + (shade - fill.B) * light)));
     }
 }
 
 /// <summary>Interruptor: la pista es un panel de cristal y el botón se vuelve gota al tocarlo.</summary>
 public sealed partial class GlassToggle : Grid
 {
-    private const double W = 56, H = 30, KnobW = 30, KnobH = 24, Pad = 3, Space = 18;
+    private const double W = 48, H = 26, KnobW = 26, KnobH = 20, Pad = 3, Space = 18;
     private readonly LiquidGlass _track = new() { Radius = H / 2, Edge = 12, Bend = 16, Width = W, Height = H };
+    private readonly Border _off = new() { CornerRadius = new CornerRadius(H / 2), IsHitTestVisible = false };
     private readonly Border _on = new() { CornerRadius = new CornerRadius(H / 2), Background = new SolidColorBrush(Color.FromArgb(255, 0x30, 0xD1, 0x58)), IsHitTestVisible = false };
     private readonly TranslateTransform _move = new();
     private readonly Border _knob;
@@ -166,7 +174,8 @@ public sealed partial class GlassToggle : Grid
     public GlassToggle()
     {
         (Width, Height) = (W, H);
-        _knob = new Border { Width = KnobW, Height = KnobH, CornerRadius = new CornerRadius(KnobH / 2), Background = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _move, IsHitTestVisible = false };
+        _knob = new Border { Width = KnobW, Height = KnobH, CornerRadius = new CornerRadius(KnobH / 2), Background = new SolidColorBrush(Colors.White), BorderBrush = GlassKit.KnobEdge, BorderThickness = new Thickness(0.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _move, IsHitTestVisible = false };
+        _track.Children.Add(_off);
         _track.Children.Add(_on);
         foreach (UIElement part in new UIElement[] { _track, _knob, _stage, _button }) Children.Add(part);
         _button.CornerRadius = new CornerRadius(H / 2);
@@ -174,8 +183,8 @@ public sealed partial class GlassToggle : Grid
         ManipulationMode = ManipulationModes.None;
         _button.Checked += (_, _) => Changed();
         _button.Unchecked += (_, _) => Changed();
-        Loaded += (_, _) => { Rebuild(); _position.Snap(IsOn ? 1 : 0); Draw(); };
-        Unloaded += (_, _) => { _pressed = _dragging = false; _loop.Stop(); };
+        Loaded += (_, _) => { GlassScene.ThemeChanged += Rebuild; Rebuild(); _position.Snap(IsOn ? 1 : 0); Draw(); };
+        Unloaded += (_, _) => { GlassScene.ThemeChanged -= Rebuild; _pressed = _dragging = false; _loop.Stop(); };
         AddHandler(PointerPressedEvent, new PointerEventHandler((_, e) =>
         {
             if (!Enabled || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) return;
@@ -222,7 +231,8 @@ public sealed partial class GlassToggle : Grid
     private void Rebuild()
     {
         _stage.Children.Clear();
-        _drop = GlassScene.Default is { } scene && LiquidGlass.Allowed ? new LensLayer(false, Colors.Black, scene, _track) : null;
+        _off.Background = new SolidColorBrush(GlassScene.Fill);
+        _drop = LiquidGlass.Allowed ? new LensLayer(false, () => GlassScene.Card, _track) : null;
         if (_drop is not null) _stage.Children.Add(_drop);
     }
 
@@ -242,7 +252,7 @@ public sealed partial class GlassToggle : Grid
     {
         double shown = _drop is null ? 0 : Math.Clamp(_lift.Value, 0, 1);
         double at = Pad + (W - 2 * Pad - KnobW) * _position.Value;
-        _on.Opacity = 0.85 * Math.Clamp(_position.Value, 0, 1);
+        _on.Opacity = Math.Clamp(_position.Value, 0, 1);
         _move.X = at;
         _knob.Opacity = 1 - 0.85 * shown;
         if (_drop is null) return;
@@ -261,12 +271,13 @@ public sealed partial class GlassToggle : Grid
 /// <summary>Deslizador: pista de cristal y mando que se vuelve gota al arrastrarlo. Debajo hay un Slider real.</summary>
 public sealed partial class GlassSlider : Grid
 {
-    private const double H = 34, KnobW = 32, KnobH = 22, TrackH = 10, Space = 18;
-    private readonly LiquidGlass _track = new() { Height = TrackH, Radius = TrackH / 2, Edge = 5, Bend = 7, VerticalAlignment = VerticalAlignment.Center };
-    private readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(TrackH / 2), Background = new SolidColorBrush(GlassKit.Accent), IsHitTestVisible = false };
+    private const double H = 34, KnobW = 28, KnobH = 18, TrackH = 6, Space = 18;
+    private readonly LiquidGlass _track = new() { Height = TrackH, Radius = TrackH / 2, Edge = 3, Bend = 4, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _rest = new() { CornerRadius = new CornerRadius(TrackH / 2), IsHitTestVisible = false };
+    private readonly Border _fill = new() { HorizontalAlignment = HorizontalAlignment.Left, CornerRadius = new CornerRadius(TrackH / 2), IsHitTestVisible = false };
     private readonly TranslateTransform _move = new();
     private readonly Border _knob;
-    private readonly Border _focus = new() { BorderBrush = new SolidColorBrush(Colors.White), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(H / 2), Opacity = 0, IsHitTestVisible = false };
+    private readonly Border _focus = new() { BorderBrush = new SolidColorBrush(GlassKit.Accent), BorderThickness = new Thickness(2), CornerRadius = new CornerRadius(H / 2), Opacity = 0, IsHitTestVisible = false };
     private readonly Canvas _stage = new() { IsHitTestVisible = false };
     private readonly Slider _slider = new() { Opacity = 0, VerticalAlignment = VerticalAlignment.Center, IsThumbToolTipEnabled = false };
     private readonly Spring _position = new(0);
@@ -282,7 +293,8 @@ public sealed partial class GlassSlider : Grid
     public GlassSlider()
     {
         Height = H;
-        _knob = new Border { Width = KnobW, Height = KnobH, CornerRadius = new CornerRadius(KnobH / 2), Background = new SolidColorBrush(Colors.White), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _move, IsHitTestVisible = false };
+        _knob = new Border { Width = KnobW, Height = KnobH, CornerRadius = new CornerRadius(KnobH / 2), Background = new SolidColorBrush(Colors.White), BorderBrush = GlassKit.KnobEdge, BorderThickness = new Thickness(0.5), HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Center, RenderTransform = _move, IsHitTestVisible = false };
+        _track.Children.Add(_rest);
         _track.Children.Add(_fill);
         foreach (UIElement part in new UIElement[] { _focus, _track, _knob, _stage, _slider }) Children.Add(part);
         _loop = new FrameLoop(Step);
@@ -299,8 +311,8 @@ public sealed partial class GlassSlider : Grid
         _slider.GotFocus += (_, _) => _focus.Opacity = _slider.FocusState == FocusState.Keyboard ? 1 : 0;
         _slider.LostFocus += (_, _) => _focus.Opacity = 0;
         SizeChanged += (_, _) => { _position.Snap(Fraction); Draw(); };
-        Loaded += (_, _) => { Rebuild(); _position.Snap(Fraction); Draw(); };
-        Unloaded += (_, _) => { _pressed = false; _loop.Stop(); };
+        Loaded += (_, _) => { GlassScene.ThemeChanged += Rebuild; Rebuild(); _position.Snap(Fraction); Draw(); };
+        Unloaded += (_, _) => { GlassScene.ThemeChanged -= Rebuild; _pressed = false; _loop.Stop(); };
     }
 
     public double Minimum { get => _slider.Minimum; set => _slider.Minimum = value; }
@@ -322,7 +334,9 @@ public sealed partial class GlassSlider : Grid
     private void Rebuild()
     {
         _stage.Children.Clear();
-        _drop = GlassScene.Default is { } scene && LiquidGlass.Allowed ? new LensLayer(false, Colors.Black, scene, _track) : null;
+        _rest.Background = new SolidColorBrush(GlassScene.Fill);
+        _fill.Background = new SolidColorBrush(GlassKit.Accent);
+        _drop = LiquidGlass.Allowed ? new LensLayer(false, () => GlassScene.Card, _track) : null;
         if (_drop is not null) _stage.Children.Add(_drop);
     }
 
